@@ -59,75 +59,8 @@ for ad in ads:
 
     print("素材：", ad["id"], "| CTR:", ctr, "| CPA:", cpa, "| 決策:", decision)
 
-"""### 第一題：先預測，再執行
 
-執行資料格後，先用手算填寫 B、C 兩支素材：
 
-| 素材 | CTR | CPA（無定義填 None） | 預期決策 | 門檻或短路判斷的理由 |
-|---|---|---|---|---|
-| 我的 B | 0.02 | NONE | 改落地頁 | CTR 剛好等於 0.02（含等於），但 orders == 0 無訂單；短路 and 在 orders > 0 為 False，不計算 CPA，也不符合「加碼」，落入第 3 條「改落地頁」。 |
-| 我的 C | 0.02 | 590 | 加碼 | CTR 達 0.02 且 orders == 2 > 0；短路 and 通過訂單檢查後算得 CPA = 590，剛好等於 CPA_LIMIT = 590（含等於），符合第 2 條「加碼」。 |
-
-接著閱讀下方錯誤程式，寫下你認為它**最先發生問題的那一行與原因**：
-我覺得是ctr = ad["clicks"] / ad["impressions"]（迴圈處理第一筆 D1446510-A 時就會發生）。
-
-原因：D1446510-A 的 impressions 為 0，程式沒有先判斷曝光數是否為 0 就直接做除法，會立即拋出 ZeroDivisionError，無法輸出 None 與 尚無曝光。。
-
-# 第1題：執行後說明
-測試一的原預測與實際輸出：測試一原預測：
-
-D1446510-A：CTR = None、CPA = None、尚無曝光
-
-D1446510-B：CTR = 0.02、CPA = None、改落地頁
-
-D1446510-C：CTR = 0.02、CPA = 590.0、加碼
-
-D1446510-D：CTR = 0.01、CPA = 295.0、換素材
-
-D1446510-E：CTR = 0.03、CPA = 589.0、加碼
-
-實際輸出與差異說明：原錯誤程式會在 D1446510-A 發生除以零錯誤；修正為正確的 if/elif/else 與短路 and 後，實際輸出與上述五支素材的預測完全一致，無差異。
-
-**題目要求的錯誤分析／流程說明／行銷解讀（引用自己的 ID 與數字）：**
-
-錯誤 1（未前置檢查 impressions == 0）：
-
-觸發輸入：D1446510-A（impressions = 0、clicks = 0）。
-
-為何錯誤：直接執行 ad["clicks"] / ad["impressions"] 會除以零，導致程式中斷，且沒有將 impressions == 0 歸類為 尚無曝光（ctr = None）。
-
-修正方式：先用 if ad["impressions"] == 0: 設 ctr = None、cpa = None、decision = "尚無曝光"，其餘才計算 ctr = ad["clicks"] / ad["impressions"]。
-
-錯誤 2（orders == 0 時未短路且誤用 or、漏判 ctr >= CTR_MIN）：
-
-觸發輸入：D1446510-B（orders = 0、spend = 590）。
-
-為何錯誤：原式 ad["orders"] > 0 or ad["spend"] / ad["orders"] <= CPA_LIMIT 在 orders == 0 時左側為 False，or 會繼續執行右側 ad["spend"] / ad["orders"] 造成除以零；且用 or 只要單邊成立就進「加碼」，未要求 ctr >= CTR_MIN 與 orders > 0 同時成立。
-
-修正方式：先判斷 orders > 0 才計算 cpa = ad["spend"] / ad["orders"]（否則 cpa = None），並在「加碼」條件使用 ctr >= CTR_MIN and ad["orders"] > 0 and (ad["spend"] / ad["orders"]) <= CPA_LIMIT。
-
-行銷解讀（引用自己的 ID 與數字）：
-以 D1446510-C 為例，它的 CTR 為 0.02（剛好達門檻 0.02）且 CPA 為 590.0（剛好等於門檻 590），在有訂單且成本未超標的情況下決策為「加碼」。D1446510-E 的 CTR 為 0.03、CPA 為 589.0，點擊表現與訂單成本皆符合門檻，同樣決策為「加碼」。
-
-**測試2**
-
-**執行前預測**（會改變的 ID、狀態或統計）
-原始 CTR 與 CPA 不會改變：D1446510-A（CTR = None、CPA = None）、D1446510-B（CTR = 0.02、CPA = None）、D1446510-C（CTR = 0.02、CPA = 590.0）、D1446510-D（CTR = 0.01、CPA = 295.0）、D1446510-E（CTR = 0.03、CPA = 589.0）。
-
-**會改變決策的 ID：**
-
-D1446510-B：原 CTR = 0.02、決策為 改落地頁；因 0.02 < 0.025 未達新門檻，預測改為 換素材。
-
-D1446510-C：原 CTR = 0.02、決策為 加碼；因 0.02 < 0.025 未達新門檻，預測改為 換素材。
-
-**不會改變決策的 ID：**
-
-D1446510-A：曝光為 0，仍為 尚無曝光。
-
-D1446510-D：原 CTR = 0.01 < 0.025，仍為 換素材。
-
-D1446510-E：CTR = 0.03 >= 0.025 且 CPA = 589.0 <= 590（orders = 2 > 0），仍為 加碼。
-"""
 
 # 測試二設定
 CTR_MIN = 0.025
@@ -161,19 +94,6 @@ for ad in ads:
     print(ad["id"], "CTR:", ctr, "CPA:", cpa, "決策:", decision)
 
 """
-
-**執行後，我的預測與實際結果比較：**
-實際執行後，五支素材的 CTR、CPA 與決策與預測完全一致：
-
-D1446510-A：CTR = None、CPA = None、尚無曝光（不變）
-
-D1446510-B：CTR = 0.02、CPA = None、換素材（由 改落地頁 改為 換素材）
-
-D1446510-C：CTR = 0.02、CPA = 590.0、換素材（由 加碼 改為 換素材）
-
-D1446510-D：CTR = 0.01、CPA = 295.0、換素材（不變）
-
-D1446510-E：CTR = 0.03、CPA = 589.0、加碼（不變）
 
 
 """
